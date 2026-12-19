@@ -271,7 +271,7 @@ def command_for(config_data, agent, model, prompt, directory, override=False):
         ]
     command = [
         "codex", "exec", "--skip-git-repo-check", "-C", directory, "-s", "workspace-write",
-        "-o", str(Path(directory) / ".ai-route-last.md"),
+        "-o", str(STATE_DIR / "codex-last.md"),
     ]
     common = subprocess.run(
         ["git", "-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir"],
