@@ -270,7 +270,7 @@ def command_for(config_data, agent, model, prompt, directory, override=False):
             "-p", prompt,
         ]
     command = [
-        "codex", "exec", "-C", directory, "-s", "workspace-write",
+        "codex", "exec", "--skip-git-repo-check", "-C", directory, "-s", "workspace-write",
         "-o", str(Path(directory) / ".ai-route-last.md"),
     ]
     if override and model:
