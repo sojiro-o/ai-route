@@ -1,0 +1,5 @@
+#!/usr/bin/env python3
+
+from ai_route import main
+
+raise SystemExit(main())
