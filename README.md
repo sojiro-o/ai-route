@@ -29,3 +29,7 @@ Claude ではなく opencode・Antigravity・Codex に手作業を振り分け�
 ```sh
 python3 -m unittest -q
 ```
+
+## ライセンス
+
+MIT。[LICENSE](LICENSE) を参照。
