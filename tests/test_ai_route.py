@@ -52,15 +52,20 @@ def run_record(concurrency=1, after=20):
 
 
 class RateTest(unittest.TestCase):
-    def test_speed_and_elapsed_floor(self):
+    def test_lead_without_elapsed_floor(self):
         values = ai_route.window_metrics(window(20), NOW)
         self.assertAlmostEqual(values["elapsed"], 0.5)
-        self.assertAlmostEqual(values["speed"], 40)
+        self.assertAlmostEqual(values["lead"], -30)
 
-        early = window(20, elapsed=0.01)
+        early = window(4, elapsed=0.01)
         values = ai_route.window_metrics(early, NOW)
-        self.assertEqual(values["elapsed"], 0.05)
-        self.assertEqual(values["speed"], 400)
+        self.assertAlmostEqual(values["elapsed"], 0.01)
+        self.assertAlmostEqual(values["lead"], 3)
+
+        fresh = window(4, elapsed=0)
+        values = ai_route.window_metrics(fresh, NOW)
+        self.assertAlmostEqual(values["elapsed"], 0)
+        self.assertAlmostEqual(values["lead"], 4)
 
     def test_null_window(self):
         self.assertIsNone(ai_route.window_metrics(None, NOW))
@@ -109,6 +114,25 @@ class PickTest(unittest.TestCase):
         selection = ai_route.choose(rates, "s", NOW, {}, {})
         self.assertEqual(selection["agent"], "antigravity")
         self.assertEqual(selection["model"], "gemini-4-neon-xhigh")
+        self.assertAlmostEqual(selection["loads"]["opencode"], -19)
+        self.assertAlmostEqual(selection["loads"]["antigravity"], -29)
+        self.assertAlmostEqual(selection["loads"]["codex"], -24)
+
+    def test_fresh_window_does_not_spike_load(self):
+        rates = limits()
+        rates["opencodeGo"]["monthly"] = window(4, 43200, elapsed=0.01)
+        rates["antigravity"]["session"] = window(60)
+        rates["codex"]["session"] = window(70)
+        selection = ai_route.choose(rates, "m", NOW, {}, {})
+        self.assertEqual(selection["agent"], "opencode")
+        self.assertAlmostEqual(selection["loads"]["opencode"], 7)
+        self.assertAlmostEqual(selection["loads"]["antigravity"], 14)
+        self.assertAlmostEqual(selection["loads"]["codex"], 24)
+
+        rates["opencodeGo"]["monthly"] = window(4, 43200, elapsed=0)
+        selection = ai_route.choose(rates, "m", NOW, {}, {})
+        self.assertEqual(selection["agent"], "opencode")
+        self.assertAlmostEqual(selection["loads"]["opencode"], 8)
 
     def test_model_override_selects_the_matching_estimate(self):
         rates = limits()
@@ -199,15 +223,31 @@ class RunTest(unittest.TestCase):
 
 
 class StatusTest(unittest.TestCase):
+    def test_table_shows_lead_without_estimate(self):
+        rates = limits()
+        rates["opencodeGo"]["monthly"] = window(4, 43200, elapsed=0.01)
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            ai_route.status(NOW, rates)
+        lines = output.getvalue().splitlines()
+        self.assertIn("lead", lines[0])
+        self.assertNotIn("speed", lines[0])
+        monthly = next(
+            line for line in lines if line.startswith("opencode") and "monthly" in line
+        )
+        self.assertEqual(
+            monthly.split(), ["opencode", "monthly", "4.0", "0.010", "+3.0"]
+        )
+
     def test_advice_switches_at_the_balance_threshold(self):
         rates = limits()
-        rates["claude"]["session"] = window(40)
+        rates["claude"]["session"] = window(25)
         with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
             ai_route.status(NOW, rates)
         self.assertIn("Claude が先に減っている", output.getvalue())
 
+        rates["claude"]["session"] = window(24)
         with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
-            ai_route.status(NOW, limits())
+            ai_route.status(NOW, rates)
         self.assertTrue(output.getvalue().rstrip().endswith("助言: 均衡"))
 
 

@@ -66,9 +66,9 @@ def window_metrics(window, now):
         return None
     duration = window["windowMinutes"] * 60_000
     remaining = window["resetsAt"] - now * 1000
-    elapsed = max(0.05, 1 - remaining / duration)
+    elapsed = 1 - remaining / duration
     used = window["usedPercent"]
-    return {"used": used, "elapsed": elapsed, "speed": used / elapsed}
+    return {"used": used, "elapsed": elapsed, "lead": used - elapsed * 100}
 
 
 def metrics(limits, agent, now):
@@ -121,7 +121,7 @@ def worker_load(limits, agent, estimate, now):
         projected = current["used"] + estimate[window]
         if projected > 90:
             return None
-        loads.append(projected / current["elapsed"])
+        loads.append(projected - current["elapsed"] * 100)
     return max(loads) if loads else None
 
 
@@ -166,29 +166,28 @@ def print_table(headers, rows):
 
 def status(now, limits):
     rows = []
+    leads = {}
     for agent in PROVIDERS:
         current = metrics(limits, agent, now)
-        for window, values in current.items():
-            if values is None:
+        values = [item["lead"] for item in current.values() if item is not None]
+        if values:
+            leads[agent] = max(values)
+        for window, item in current.items():
+            if item is None:
                 rows.append([agent, window, "-", "-", "-"])
             else:
                 rows.append([
                     agent,
                     window,
-                    f"{values['used']:.1f}",
-                    f"{values['elapsed']:.3f}",
-                    f"{values['speed']:.2f}",
+                    f"{item['used']:.1f}",
+                    f"{item['elapsed']:.3f}",
+                    f"{item['lead']:+.1f}",
                 ])
-    print_table(["agent", "window", "used%", "elapsed", "speed"], rows)
-    speeds = {}
-    for agent in PROVIDERS:
-        values = [v["speed"] for v in metrics(limits, agent, now).values() if v]
-        if values:
-            speeds[agent] = max(values)
+    print_table(["agent", "window", "used%", "elapsed", "lead"], rows)
     advice = "均衡"
-    workers = [speeds[a] for a in WORKERS if a in speeds]
-    if "claude" in speeds and workers:
-        if speeds["claude"] > min(workers) * 1.5:
+    workers = [leads[a] for a in WORKERS if a in leads]
+    if "claude" in leads and workers:
+        if leads["claude"] - min(workers) >= 15:
             advice = "Claude が先に減っている: 下書き・調べもの・下読みも作業役に回す"
     print(f"助言: {advice}")
 
