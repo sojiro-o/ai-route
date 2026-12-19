@@ -273,6 +273,12 @@ def command_for(config_data, agent, model, prompt, directory, override=False):
         "codex", "exec", "--skip-git-repo-check", "-C", directory, "-s", "workspace-write",
         "-o", str(Path(directory) / ".ai-route-last.md"),
     ]
+    common = subprocess.run(
+        ["git", "-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True, text=True,
+    ).stdout.strip()
+    if common and not common.startswith(os.path.abspath(directory) + os.sep):
+        command.extend(["--add-dir", common])  # a worktree's Git metadata lives outside it
     if override and model:
         command.extend(["-m", model])
     command.append(prompt)
