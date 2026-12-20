@@ -24,6 +24,8 @@ Claude ではなく opencode・Antigravity・Codex に手作業を振り分け�
 
 見込みの初期値は s=1%、m=4%、l=12% です。実行前後の差を同時実行数で割り、作業役・モデル・大きさ・枠ごとに指数移動平均（新しい値 0.3）で更新します。記録は `~/.local/state/ai-route/runs.jsonl`、見込みは同じ場所の `estimates.json` に保存します。
 
+使用率が読めない(Orca が動かない)ときは、警告を出して先頭の作業役(opencode)に回します。
+
 ## 開発
 
 ```sh
@@ -33,5 +35,3 @@ python3 -m unittest -q
 ## ライセンス
 
 MIT。[LICENSE](LICENSE) を参照。
-
-使用率が読めない(Orca が動かない)ときは、警告を出して先頭の作業役(opencode)に回します。
