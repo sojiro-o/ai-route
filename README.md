@@ -33,3 +33,5 @@ python3 -m unittest -q
 ## ライセンス
 
 MIT。[LICENSE](LICENSE) を参照。
+
+使用率が読めない(Orca が動かない)ときは、警告を出して先頭の作業役(opencode)に回します。

@@ -85,6 +85,16 @@ class PickTest(unittest.TestCase):
         self.assertEqual(selection["agent"], "codex")
         self.assertEqual(set(selection["loads"]), {"codex"})
 
+    def test_unreadable_usage_falls_back_to_the_first_worker(self):
+        failure = ai_route.subprocess.CalledProcessError(1, ["orca-ide"])
+        with mock.patch.object(ai_route.subprocess, "run", side_effect=failure), \
+                mock.patch("sys.stderr", io.StringIO()):
+            rates = ai_route.fetch_limits()
+        self.assertEqual(rates, {})
+        selection = ai_route.choose(rates, "m", 0, {}, {})
+        self.assertEqual(selection["agent"], "opencode")
+        self.assertEqual(ai_route.usage_snapshot(rates, "opencode")["session"], None)
+
     def test_expiry_is_inclusive(self):
         rates = limits()
         on_expiry = dt.datetime(2026, 12, 31, 23, 59).timestamp()

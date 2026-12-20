@@ -52,13 +52,17 @@ def parse_limits(text):
 
 
 def fetch_limits():
-    result = subprocess.run(
-        ["orca-ide", "account", "list", "--json"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return parse_limits(result.stdout)
+    try:
+        result = subprocess.run(
+            ["orca-ide", "account", "list", "--json"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return parse_limits(result.stdout)
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+        print(f"ai-route: 使用率が読めません({error})。{WORKERS[0]} に回します。", file=sys.stderr)
+        return {}
 
 
 def window_metrics(window, now):
@@ -72,7 +76,7 @@ def window_metrics(window, now):
 
 
 def metrics(limits, agent, now):
-    rates = limits[PROVIDERS[agent]]
+    rates = limits.get(PROVIDERS[agent]) or {}
     return {
         name: window_metrics(rates.get(name), now)
         for name in WINDOWS
@@ -126,6 +130,14 @@ def worker_load(limits, agent, estimate, now):
 
 
 def choose(limits, size, now, config_data, estimates, model_override=None):
+    if not limits:
+        agent = WORKERS[0]
+        return {
+            "agent": agent,
+            "model": model_override or model_for(config_data, agent, size),
+            "loads": {},
+            "reason": "使用率が読めないので、先頭の作業役",
+        }
     loads = {}
     models = {}
     for agent in WORKERS:
@@ -246,7 +258,7 @@ def enter_run():
 
 
 def usage_snapshot(limits, agent):
-    rates = limits[PROVIDERS[agent]]
+    rates = limits.get(PROVIDERS[agent]) or {}
     return {
         window: rates[window]["usedPercent"] if rates.get(window) else None
         for window in WINDOWS
